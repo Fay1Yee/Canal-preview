@@ -1,0 +1,43 @@
+# Canal Phonemes Configuration
+
+# Clustering parameters
+k: 16                    # Number of acoustic units (16-24 recommended)
+warmup_sec: 5           # Warmup period for codebook learning
+batch_size: 256         # MiniBatchKMeans batch size
+max_no_improvement: 20  # Early stopping for clustering
+
+# Audio parameters
+sample_rate: 16000      # Target sample rate
+hop_length: 512         # Hop length for feature extraction
+n_fft: 1024            # FFT window size
+n_mels: 64             # Number of mel bands
+fmin: 50               # Minimum frequency
+fmax: 8000             # Maximum frequency
+
+# Feature extraction
+feature_dim: 96        # Total feature dimension (64 mel + 32 additional)
+smoothing_window: 3    # Median filter window for token stability
+min_duration_frames: 1 # Minimum token duration in frames
+
+# Visualization
+screen_width: 800
+screen_height: 480
+fps: 30
+river_curves: 2         # Number of river baseline curves
+river_amplitude: 50     # River curve amplitude
+river_frequency: 0.01   # River curve frequency
+river_speed: 0.5        # River flow speed
+
+# Typography mapping
+font_size_base: 24      # Base font size
+font_size_scale: 0.5    # RMS to font size scaling
+kerning_scale: 0.3      # ZCR to kerning scaling
+rotation_scale: 0.1     # Centroid to rotation scaling
+speed_scale: 0.2        # Token change rate to speed scaling
+fade_duration: 0.5      # Fade in/out duration in seconds
+
+# Colors (for future extension)
+background_color: [255, 255, 255]  # White background
+text_color: [0, 0, 0]              # Black text
+debug_color: [128, 128, 128]       # Gray for debug info
+

@@ -1,0 +1,46 @@
+{
+  "water": {
+    "normal": ["huá lā", "chán chán", "cóng cóng", "huā huā", "shuā shuā"],
+    "strong": ["huá lā ———", "huā huā!", "shuā shuā", "huá lā ———"],
+    "weak": ["chán chán...", "cóng cóng...", "dīng dīng"],
+    "rapid": ["shuā shuā", "huá huá", "lā lā"],
+    "slow": ["cóng ———", "chán ———", "dīng ———"]
+  },
+  "boat": {
+    "normal": ["tū tū", "lóng lóng", "hōng lóng", "dōng dōng"],
+    "strong": ["tū tū tū", "lóng lóng lóng", "hōng lóng lóng", "dōng dōng dōng"],
+    "weak": ["lóng yī...", "tū...", "dōng..."],
+    "approaching": ["...yī lóng", "...yī tū", "...yī dōng"],
+    "departing": ["lóng yī...", "tū yī...", "dōng yī..."]
+  },
+  "drop": {
+    "normal": ["dī", "dī dā", "dīng dōng", "pā"],
+    "strong": ["pā!", "dīng dōng!", "dī dā!", "pā pā!"],
+    "weak": ["dī dī", "dīng", "dā"],
+    "continuous": ["dī dā dī dā", "dī dī dī", "dīng dīng dīng"],
+    "large": ["pā!", "dīng dōng!", "pā pā!"]
+  },
+  "whistle": {
+    "normal": ["wū —", "wū — wū —", "wā ———"],
+    "strong": ["wū ————", "wā ————", "wū ————"],
+    "weak": ["wū yī", "wā yī", "wū"],
+    "short": ["wū yī", "wā yī", "wū"],
+    "echo": ["wū — (wū —)", "wā — (wā —)", "wū — (wū —)"]
+  },
+  "bird": {
+    "normal": ["jī zhā", "jiū jiū", "jī jī", "zhā zhā"],
+    "strong": ["jī jī jī", "zhā zhā zhā", "jī zhā zhā"],
+    "weak": ["jiū yī", "jī yī", "zhā yī"],
+    "urgent": ["jī jī jī", "zhā zhā zhā", "jī jī jī"],
+    "sparse": ["jiū yī jiū yī", "jī yī jī yī", "zhā yī zhā yī"],
+    "group": ["jī zhā ×", "jiū jiū ×", "zhā zhā ×"]
+  },
+  "wind": {
+    "normal": ["hū yī", "sà", "sōu sōu", "wū yī"],
+    "strong": ["hū —————", "sōu sōu sōu", "wū —————"],
+    "weak": ["sà...", "hū...", "sōu..."],
+    "gust": ["↓hū —————", "sà sà sà", "wū wū wū"],
+    "light": ["sà...", "hū...", "sōu..."],
+    "through_bridge": ["wū yī", "hū yī", "sōu yī"]
+  }
+}
