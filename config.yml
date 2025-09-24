@@ -16,8 +16,8 @@ fmax: 8000             # Maximum frequency
 
 # Feature extraction
 feature_dim: 96        # Total feature dimension (64 mel + 32 additional)
-smoothing_window: 3    # Median filter window for token stability
-min_duration_frames: 1 # Minimum token duration in frames
+smoothing_window: 5    # Median filter window for token stability
+min_duration_frames: 2 # Minimum token duration in frames
 
 # Visualization
 screen_width: 800

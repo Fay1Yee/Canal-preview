@@ -8,8 +8,45 @@ import numpy as np
 import math
 import time
 from typing import List, Dict, Tuple, Optional
-from dataclasses import dataclass
-from canal_analyzer import SoundEvent, SoundType
+from dataclasses import dataclass, field
+
+# 兼容独立运行：如果无法导入分析器（如缺少librosa等依赖），定义最小替代类型
+try:
+    from canal_analyzer import SoundEvent, SoundType
+except Exception:
+    from dataclasses import dataclass as _dc
+    from enum import Enum as _Enum
+
+    class SoundType(_Enum):
+        WATER = 'water'
+        DROP = 'drop'
+        BOAT = 'boat'
+        WHISTLE = 'whistle'
+        BIRD = 'bird'
+        WIND = 'wind'
+
+    @_dc
+    class DummyFeatures:
+        low_energy_ratio: float = 0.0
+        mid_energy_ratio: float = 0.0
+        high_energy_ratio: float = 0.0
+        spectral_centroid: float = 0.0
+        spectral_flatness: float = 0.0
+        zero_crossing_rate: float = 0.0
+        peak_frequency: float = 0.0
+        peak_prominence: float = 0.0
+        harmonic_score: float = 0.0
+        transient_energy: float = 0.0
+        rms_energy: float = 0.0
+        timestamp: float = 0.0
+
+    @_dc
+    class SoundEvent:
+        sound_type: SoundType
+        intensity: float
+        confidence: float
+        features: DummyFeatures
+        timestamp: float
 
 
 @dataclass
@@ -20,97 +57,103 @@ class VisualElement:
     timestamp: float
     intensity: float
     sound_type: SoundType
+    channel: str = 'left'
 
 
 @dataclass
 class BoatElement(VisualElement):
     """船元素"""
-    speed: float
-    trail_points: List[Tuple[float, float]]
+    speed: float = 0.0
+    trail_points: List[Tuple[float, float]] = field(default_factory=list)
+    angle: float = 0.0
+    angular_speed: float = 0.0
 
 
 @dataclass
 class WaveElement(VisualElement):
     """波浪元素"""
-    amplitude: float
-    phase: float
-    frequency: float
+    amplitude: float = 0.0
+    phase: float = 0.0
+    frequency: float = 0.0
 
 
 @dataclass
 class RippleElement(VisualElement):
     """涟漪元素"""
-    radius: float
-    max_radius: float
-    alpha: float
+    radius: float = 0.0
+    max_radius: float = 0.0
+    alpha: float = 255.0
+    angle: float = 0.0
 
 
 @dataclass
 class WhistleElement(VisualElement):
     """汽笛元素"""
-    arc_radius: float
-    arc_angle: float
-    direction: float
+    arc_radius: float = 0.0
+    arc_angle: float = 0.0
+    direction: float = 0.0
+    angle: float = 0.0
 
 
 @dataclass
 class BirdElement(VisualElement):
     """鸟元素"""
-    flight_path: List[Tuple[float, float]]
-    wing_phase: float
+    flight_path: List[Tuple[float, float]] = field(default_factory=list)
+    wing_phase: float = 0.0
+    angle: float = 0.0
 
 
 @dataclass
 class WindElement(VisualElement):
     """风元素"""
-    flow_lines: List[Tuple[float, float]]
+    flow_lines: List[Tuple[float, float]] = field(default_factory=list)
 
 
 @dataclass
 class EngineElement(VisualElement):
     """发动机元素"""
-    vibration_amplitude: float
-    vibration_frequency: float
+    vibration_amplitude: float = 0.0
+    vibration_frequency: float = 0.0
 
 
 @dataclass
 class SplashElement(VisualElement):
     """水花元素"""
-    droplet_count: int
-    max_radius: float
+    droplet_count: int = 0
+    max_radius: float = 0.0
 
 
 @dataclass
 class RustleElement(VisualElement):
     """树叶沙沙声元素"""
-    leaf_count: int
-    sway_amplitude: float
+    leaf_count: int = 0
+    sway_amplitude: float = 0.0
 
 
 @dataclass
 class FootstepElement(VisualElement):
     """脚步声元素"""
-    step_size: float
-    dust_particles: int
+    step_size: float = 0.0
+    dust_particles: int = 0
 
 
 @dataclass
 class RainElement(VisualElement):
     """雨声元素"""
-    droplet_density: int
-    area: Tuple[float, float, float, float]
+    droplet_density: int = 0
+    area: Tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0)
 
 
 @dataclass
 class ThunderElement(VisualElement):
     """雷声元素"""
-    flash_intensity: float
-    bolt_count: int
+    flash_intensity: float = 0.0
+    bolt_count: int = 0
 
 @dataclass
 class OnomatopoeiaElement(VisualElement):
     """拟声词元素"""
-    text: str
+    text: str = ""
     font_size: float = 24.0
     tracking: float = 0.0  # 字距
     rotation: float = 0.0  # 旋转角度
@@ -125,12 +168,22 @@ class OnomatopoeiaElement(VisualElement):
 class CanalVisualizer:
     """运河可视化器"""
     
-    def __init__(self, width: int = 1200, height: int = 800):
+    def __init__(self, width: int = 1200, height: int = 800, create_window: bool = True, screen: Optional[pygame.Surface] = None):
         pygame.init()
-        self.width = width
-        self.height = height
-        self.screen = pygame.display.set_mode((width, height))
-        pygame.display.set_caption("Canal Sound Visualizer - 运河声音可视化")
+        # 支持嵌入模式：当提供screen或指定不创建窗口时，不调用set_mode以避免外部窗口被覆盖
+        if screen is not None:
+            self.screen = screen
+            self.width, self.height = self.screen.get_size()
+        elif create_window:
+            self.width = width
+            self.height = height
+            self.screen = pygame.display.set_mode((width, height))
+            pygame.display.set_caption("Canal Sound Visualizer - 运河声音可视化")
+        else:
+            self.width = width
+            self.height = height
+            # 使用离屏表面，避免改变现有窗口尺寸
+            self.screen = pygame.Surface((width, height))
         
         # 颜色定义（手绘风格）
         self.colors = {
@@ -145,15 +198,23 @@ class CanalVisualizer:
             'time_marker': (200, 200, 200) # 时间标记色
         }
         
-        # 布局参数 - 上下两行布局
-        self.left_channel_area = height * 0.5    # 左声道区域（上半部分）
-        self.right_channel_area = height * 0.5   # 右声道区域（下半部分）
-        self.left_water_level = height * 0.3     # 左声道水面线
-        self.right_water_level = height * 0.8    # 右声道水面线
-        self.left_sky_level = height * 0.15      # 左声道天空区域
-        self.right_sky_level = height * 0.65     # 右声道天空区域
-        self.time_axis_x = width - 50            # 时间轴位置
-        self.time_axis_width = 30                # 时间轴宽度
+        # 布局参数 - 同心圆布局
+        self.center_x = self.width // 2
+        self.center_y = self.height // 2
+        self.frame_margin = 20
+        self.frame_radius = min(self.width, self.height) // 2 - self.frame_margin
+        # 声道半径（左声道内圈，右声道外圈）
+        self.left_channel_radius = int(self.frame_radius * 0.60)
+        self.right_channel_radius = int(self.frame_radius * 0.85)
+        # 兼容旧字段（用于个别元素的定位，保持语义但不再用于绘制直线）
+        self.left_channel_area = height * 0.5
+        self.right_channel_area = height * 0.5
+        self.left_water_level = self.center_y - (self.frame_radius - self.left_channel_radius)
+        self.right_water_level = self.center_y + (self.frame_radius - (self.frame_radius - self.right_channel_radius))
+        self.left_sky_level = self.center_y - self.frame_radius + 10
+        self.right_sky_level = self.center_y + 10
+        self.time_axis_x = width - 50
+        self.time_axis_width = 30
         
         # 可视化元素存储
         self.visual_elements = []
@@ -391,16 +452,15 @@ class CanalVisualizer:
     
     def _add_boat(self, event: SoundEvent, current_time: float, channel: str = 'left'):
         """添加船元素 - 船体轮廓+尾迹弧线，贴近水面横向滑行"""
-        # 根据声道调整船的位置，贴近水面
-        if channel == 'left':
-            boat_x = self.width - 30
-            boat_y = self.left_water_level - 5  # 贴近水面
-        else:  # right channel
-            boat_x = self.width - 30
-            boat_y = self.right_water_level - 5  # 贴近水面
+        # 圆形轨道参数
+        base_radius = self.left_channel_radius if channel == 'left' else self.right_channel_radius
+        angle = np.random.uniform(0, 2 * math.pi)
+        angular_speed = (0.2 + event.intensity * 0.6) * (1 if np.random.rand() > 0.5 else -1)
+        boat_x = self.center_x + base_radius * math.cos(angle)
+        boat_y = self.center_y + base_radius * math.sin(angle)
         
-        # 船的速度基于低频占比和强度
-        speed = 20 + event.intensity * 60
+        # 线速度（用于尾迹衰减等）
+        speed = abs(angular_speed) * base_radius
         
         boat = BoatElement(
             x=boat_x,
@@ -409,18 +469,21 @@ class CanalVisualizer:
             intensity=event.intensity,
             sound_type=event.sound_type,
             speed=speed,
-            trail_points=[]
+            trail_points=[],
+            channel=channel,
+            angle=angle,
+            angular_speed=angular_speed
         )
         
         self.visual_elements.append(boat)
     
     def _add_water_wave(self, event: SoundEvent, current_time: float, channel: str = 'left'):
         """添加水波元素"""
-        # 根据声道调整水波位置
+        # 同心圆布局下，y用于兼容，不参与绘制基线
         if channel == 'left':
-            wave_y = self.left_water_level
-        else:  # right channel
-            wave_y = self.right_water_level
+            wave_y = self.center_y
+        else:
+            wave_y = self.center_y
         
         wave = WaveElement(
             x=0,  # 全屏宽度
@@ -430,19 +493,19 @@ class CanalVisualizer:
             sound_type=event.sound_type,
             amplitude=8 + event.intensity * 15,  # 更小的振幅
             phase=0.0,
-            frequency=0.02 + event.intensity * 0.05  # 更低的频率
+            frequency=0.02 + event.intensity * 0.05,  # 更低的频率
+            channel=channel
         )
         
         self.visual_elements.append(wave)
     
     def _add_ripple(self, event: SoundEvent, current_time: float, channel: str = 'left'):
         """添加涟漪元素"""
-        # 涟漪位置随机在水面上
-        ripple_x = np.random.uniform(100, self.width - 100)
-        if channel == 'left':
-            ripple_y = self.left_water_level + np.random.uniform(-15, 15)
-        else:  # right channel
-            ripple_y = self.right_water_level + np.random.uniform(-15, 15)
+        # 涟漪沿轨道周向随机分布
+        base_radius = self.left_channel_radius if channel == 'left' else self.right_channel_radius
+        angle = np.random.uniform(0, 2 * math.pi)
+        ripple_x = self.center_x + base_radius * math.cos(angle)
+        ripple_y = self.center_y + base_radius * math.sin(angle)
         
         ripple = RippleElement(
             x=ripple_x,
@@ -451,8 +514,10 @@ class CanalVisualizer:
             intensity=event.intensity,
             sound_type=event.sound_type,
             radius=0.0,
-            max_radius=30 + event.intensity * 50,  # 减小涟漪以适应更小的区域
-            alpha=255.0
+            max_radius=20 + event.intensity * 40,  # 与圆环宽度匹配
+            alpha=255.0,
+            channel=channel,
+            angle=angle
         )
         
         self.visual_elements.append(ripple)
@@ -460,11 +525,10 @@ class CanalVisualizer:
     def _add_whistle(self, event: SoundEvent, current_time: float, channel: str = 'left'):
         """添加汽笛元素"""
         # 汽笛从岸边发出 - 增强可见性
-        whistle_x = np.random.uniform(50, 150)
-        if channel == 'left':
-            whistle_y = self.left_water_level - 20
-        else:  # right channel
-            whistle_y = self.right_water_level - 20
+        base_radius = self.left_channel_radius if channel == 'left' else self.right_channel_radius
+        angle = np.random.uniform(0, 2 * math.pi)
+        whistle_x = self.center_x + base_radius * math.cos(angle)
+        whistle_y = self.center_y + base_radius * math.sin(angle)
         
         # 增强汽笛参数
         arc_radius = 20 + event.intensity * 40  # 增大初始半径
@@ -479,7 +543,9 @@ class CanalVisualizer:
             sound_type=event.sound_type,
             arc_radius=arc_radius,
             arc_angle=arc_angle,
-            direction=direction
+            direction=direction,
+            channel=channel,
+            angle=angle
         )
         
         self.visual_elements.append(whistle)
@@ -487,11 +553,10 @@ class CanalVisualizer:
     def _add_bird(self, event: SoundEvent, current_time: float, channel: str = 'left'):
         """添加鸟元素"""
         # 鸟在天空中飞行 - 增强可见性
-        start_x = np.random.uniform(0, self.width)
-        if channel == 'left':
-            start_y = np.random.uniform(30, self.left_sky_level)
-        else:  # right channel
-            start_y = np.random.uniform(self.right_sky_level, self.right_water_level - 30)
+        base_radius = self.left_channel_radius if channel == 'left' else self.right_channel_radius
+        angle = np.random.uniform(0, 2 * math.pi)
+        start_x = self.center_x + base_radius * math.cos(angle)
+        start_y = self.center_y + base_radius * math.sin(angle)
         
         # 增强鸟的参数
         wing_phase = np.random.uniform(0, 2 * math.pi)
@@ -503,7 +568,9 @@ class CanalVisualizer:
             intensity=event.intensity,
             sound_type=event.sound_type,
             flight_path=[(start_x, start_y)],
-            wing_phase=wing_phase
+            wing_phase=wing_phase,
+            channel=channel,
+            angle=angle
         )
         
         self.visual_elements.append(bird)
@@ -727,17 +794,20 @@ class CanalVisualizer:
         self._update_time_markers(dt)
     
     def _update_boat(self, boat: BoatElement, dt: float, age: float):
-        """更新船动画"""
-        # 船向左移动
-        boat.x -= boat.speed * dt
+        """更新船动画（围绕轨道角速度运动）"""
+        base_radius = self.left_channel_radius if boat.channel == 'left' else self.right_channel_radius
+        boat.angle += boat.angular_speed * dt
+        boat.x = self.center_x + base_radius * math.cos(boat.angle)
+        boat.y = self.center_y + base_radius * math.sin(boat.angle)
         
-        # 添加尾流点
+        # 尾迹沿切线方向产生轻微偏移
+        tangent_angle = boat.angle + math.pi / 2
         if len(boat.trail_points) < 10:
-            boat.trail_points.append((boat.x + 20, boat.y + np.random.uniform(-5, 5)))
-        
-        # 更新尾流点
+            tx = boat.x - 10 * math.cos(tangent_angle)
+            ty = boat.y - 10 * math.sin(tangent_angle)
+            boat.trail_points.append((tx, ty))
         for i, (x, y) in enumerate(boat.trail_points):
-            boat.trail_points[i] = (x - boat.speed * dt * 0.8, y)
+            boat.trail_points[i] = (x * 0.99 + boat.x * 0.01, y * 0.99 + boat.y * 0.01)
     
     def _update_wave(self, wave: WaveElement, dt: float, age: float):
         """更新波浪动画"""
@@ -745,8 +815,8 @@ class CanalVisualizer:
     
     def _update_ripple(self, ripple: RippleElement, dt: float, age: float):
         """更新涟漪动画"""
-        # 涟漪扩散
-        ripple.radius += 30 * dt
+        # 涟漪扩散（在圆环宽度范围内）
+        ripple.radius += 25 * dt
         
         # 透明度衰减
         progress = ripple.radius / ripple.max_radius
@@ -757,17 +827,22 @@ class CanalVisualizer:
         # 声波弧线扩散
         whistle.arc_radius += 50 * dt
         whistle.arc_angle += 0.5 * dt
+        # 沿轨道轻微推进
+        base_radius = self.left_channel_radius if whistle.channel == 'left' else self.right_channel_radius
+        whistle.angle += 0.2 * dt
+        whistle.x = self.center_x + base_radius * math.cos(whistle.angle)
+        whistle.y = self.center_y + base_radius * math.sin(whistle.angle)
     
     def _update_bird(self, bird: BirdElement, dt: float, age: float):
-        """更新鸟动画"""
-        # 鸟的飞行路径
-        bird.x += 30 * dt
-        bird.y += math.sin(age * 2) * 10 * dt
+        """更新鸟动画（沿轨道飞行）"""
+        base_radius = self.left_channel_radius if bird.channel == 'left' else self.right_channel_radius
+        bird.angle += 0.6 * dt
+        bird.x = self.center_x + base_radius * math.cos(bird.angle)
+        bird.y = self.center_y + base_radius * math.sin(bird.angle)
         bird.wing_phase += 10 * dt
         
-        # 记录飞行路径
         bird.flight_path.append((bird.x, bird.y))
-        if len(bird.flight_path) > 20:
+        if len(bird.flight_path) > 50:
             bird.flight_path.pop(0)
     
     def _update_wind(self, wind: WindElement, dt: float, age: float):
@@ -798,13 +873,15 @@ class CanalVisualizer:
         # 清空屏幕（纸张色）
         self.screen.fill(self.colors['paper'])
         
-        # 绘制水面线
+        # 在离屏表面上绘制，然后应用圆形遮罩
+        content_surface = pygame.Surface((self.width, self.height), pygame.SRCALPHA)
+        original_screen = self.screen
+        self.screen = content_surface
+        
+        # 圆形内的背景与元素
         self._render_water_lines()
-        
-        # 绘制声道分隔线
-        self._render_channel_separator()
-        
-        # 绘制可视化元素 - 根据表格规范
+        # 取消直线分隔，改为圆形框
+        # 绘制可视化元素
         for element in self.visual_elements:
             if isinstance(element, WaveElement):
                 self._render_wave(element)
@@ -820,9 +897,27 @@ class CanalVisualizer:
                 self._render_wind(element)
             elif isinstance(element, OnomatopoeiaElement):
                 self._render_onomatopoeia(element)
-        
-        # 绘制时间轴
+        # 时间轴照常绘制，会被遮罩裁剪
         self._render_time_axis()
+        
+        # 恢复原始屏幕引用
+        self.screen = original_screen
+        
+        # 构建圆形遮罩（白色圆内，外部为黑），用于相乘裁剪
+        mask_surface = pygame.Surface((self.width, self.height), pygame.SRCALPHA)
+        mask_surface.fill((0, 0, 0, 0))
+        pygame.draw.circle(mask_surface, (255, 255, 255, 255), (self.center_x, self.center_y), self.frame_radius)
+        
+        # 将内容与遮罩相乘
+        masked_surface = pygame.Surface((self.width, self.height), pygame.SRCALPHA)
+        masked_surface.blit(content_surface, (0, 0))
+        masked_surface.blit(mask_surface, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+        
+        # 绘制被遮罩的内容
+        self.screen.blit(masked_surface, (0, 0))
+        
+        # 绘制圆形边框
+        pygame.draw.circle(self.screen, self.colors['ink'], (self.center_x, self.center_y), self.frame_radius, 2)
         
         # 更新显示
         pygame.display.flip()
@@ -855,28 +950,13 @@ class CanalVisualizer:
                 pygame.draw.aalines(self.screen, wave_color, False, points, 1)
     
     def _render_water_lines(self):
-        """绘制水面线"""
-        # 左声道水面线
-        pygame.draw.line(self.screen, self.colors['water'], 
-                        (0, self.left_water_level), (self.width, self.left_water_level), 2)
-        # 右声道水面线
-        pygame.draw.line(self.screen, self.colors['water'], 
-                        (0, self.right_water_level), (self.width, self.right_water_level), 2)
+        """绘制水面线（同心圆）"""
+        pygame.draw.circle(self.screen, self.colors['water'], (self.center_x, self.center_y), self.left_channel_radius, 2)
+        pygame.draw.circle(self.screen, self.colors['water'], (self.center_x, self.center_y), self.right_channel_radius, 2)
     
     def _render_channel_separator(self):
-        """绘制声道分隔线"""
-        # 在中间画一条分隔线
-        separator_y = self.height // 2
-        pygame.draw.line(self.screen, self.colors['ink'], 
-                        (0, separator_y), (self.width, separator_y), 1)
-        
-        # 添加声道标签
-        font = pygame.font.Font(None, 24)
-        left_label = font.render("LEFT CHANNEL", True, self.colors['ink'])
-        right_label = font.render("RIGHT CHANNEL", True, self.colors['ink'])
-        
-        self.screen.blit(left_label, (10, 10))
-        self.screen.blit(right_label, (10, separator_y + 10))
+        """绘制声道分隔线（改为无直线分隔，保留占位）"""
+        pass
     
     def _render_boat(self, boat: BoatElement):
         """绘制船 - 美观的船体设计（乌篷船风格）"""
@@ -912,52 +992,49 @@ class CanalVisualizer:
         ]
         pygame.draw.lines(self.screen, self.colors['boat'], False, bow_points, 2)
         
-        # 绘制尾部涟漪 - 三条小弧
+        # 绘制沿切线方向的尾部涟漪
+        tangent_angle = boat.angle + math.pi / 2
         for i in range(3):
-            arc_radius = 8 + i * 4
-            arc_center_x = boat.x + 18
-            arc_center_y = boat.y + 2
-            
-            # 绘制弧形尾迹
-            start_angle = math.pi * 0.4  # 40度
-            end_angle = math.pi * 0.6    # 60度
-            
-            # 计算弧形上的点
+            arc_radius = 6 + i * 4
+            cx = boat.x + 14 * math.cos(tangent_angle)
+            cy = boat.y + 14 * math.sin(tangent_angle)
+            start = tangent_angle - math.radians(20)
+            end = tangent_angle + math.radians(20)
             points = []
-            for angle in range(int(math.degrees(start_angle)), int(math.degrees(end_angle)), 3):
-                rad = math.radians(angle)
-                x = arc_center_x + arc_radius * math.cos(rad)
-                y = arc_center_y + arc_radius * math.sin(rad)
+            for a in np.linspace(start, end, 12):
+                x = cx + arc_radius * math.cos(a)
+                y = cy + arc_radius * math.sin(a)
                 points.append((x, y))
-            
             if len(points) > 1:
                 pygame.draw.lines(self.screen, self.colors['water'], False, points, 1)
     
     def _render_wave(self, wave: WaveElement):
-        """绘制水波"""
+        """绘制水波（沿同心圆轨道）"""
+        # 基础半径按声道选择
+        base_radius = self.left_channel_radius if wave.channel == 'left' else self.right_channel_radius
         points = []
-        for x in range(0, self.width, 3):  # 适中的密度
-            y = wave.y + wave.amplitude * math.sin(x * wave.frequency + wave.phase)
+        # 以角度为自变量，沿圆周采样
+        for deg in range(0, 360, 2):
+            rad = math.radians(deg)
+            # 在半径上叠加细小起伏
+            radius = base_radius + wave.amplitude * math.sin(deg * wave.frequency + wave.phase)
+            x = self.center_x + radius * math.cos(rad)
+            y = self.center_y + radius * math.sin(rad)
             points.append((x, y))
-        
         if len(points) > 1:
-            # 使用抗锯齿线条，更细更美观
-            pygame.draw.aalines(self.screen, self.colors['water'], False, points, 1)
+            pygame.draw.aalines(self.screen, self.colors['water'], True, points, 1)
     
     def _render_ripple(self, ripple: RippleElement):
         """绘制涟漪"""
         if ripple.radius > 0:
-            # 增强涟漪可见性 - 多层圆圈
+            # 多层同心细圈
             for i in range(3):
-                radius = ripple.radius - i * 5
+                radius = ripple.radius - i * 4
                 if radius > 0:
-                    alpha = 255 - i * 80
-                    color = (*self.colors['ripple'], alpha)
-                    # 创建带透明度的表面
+                    alpha = 180 - i * 50
+                    color = (*self.colors['ripple'], max(0, alpha))
                     ripple_surface = pygame.Surface((self.width, self.height), pygame.SRCALPHA)
-                    pygame.draw.circle(ripple_surface, color, 
-                                     (int(ripple.x), int(ripple.y)), 
-                                     int(radius), 2)
+                    pygame.draw.circle(ripple_surface, color, (int(ripple.x), int(ripple.y)), int(radius), 1)
                     self.screen.blit(ripple_surface, (0, 0))
     
     def _render_whistle(self, whistle: WhistleElement):
@@ -1002,17 +1079,21 @@ class CanalVisualizer:
     
     def _render_wind(self, wind: WindElement):
         """绘制风 - 轻薄噪纹/细波，全局淡化覆盖"""
-        # 绘制轻薄噪纹/细波，增强可见性
-        for start_x, start_y, end_x, end_y in wind.flow_lines:
-            # 使用稍粗的线条，透明度根据强度调整
-            alpha = int(80 + wind.intensity * 120)  # 提高透明度
-            color = (*self.colors['wind'], alpha)
-            
-            # 创建带透明度的表面
-            wind_surface = pygame.Surface((self.width, self.height), pygame.SRCALPHA)
-            pygame.draw.line(wind_surface, color, 
-                           (start_x, start_y), (end_x, end_y), 2)  # 增加线条粗细
-            self.screen.blit(wind_surface, (0, 0))
+        # 在各轨道附近绘制切向线段
+        alpha = int(60 + wind.intensity * 100)
+        color = (*self.colors['wind'], alpha)
+        wind_surface = pygame.Surface((self.width, self.height), pygame.SRCALPHA)
+        for i in range(60):
+            ch = 'left' if i % 2 == 0 else 'right'
+            base_radius = self.left_channel_radius if ch == 'left' else self.right_channel_radius
+            angle = np.random.uniform(0, 2 * math.pi)
+            cx = self.center_x + base_radius * math.cos(angle)
+            cy = self.center_y + base_radius * math.sin(angle)
+            tangent = angle + math.pi / 2
+            p1 = (cx - 10 * math.cos(tangent), cy - 10 * math.sin(tangent))
+            p2 = (cx + 10 * math.cos(tangent), cy + 10 * math.sin(tangent))
+            pygame.draw.line(wind_surface, color, p1, p2, 1)
+        self.screen.blit(wind_surface, (0, 0))
     
     def _render_onomatopoeia(self, onomatopoeia: OnomatopoeiaElement):
         """绘制拟声词 - 黑底白字形式，支持流动动画"""
@@ -1256,26 +1337,36 @@ class CanalVisualizer:
 
 
 if __name__ == "__main__":
-    # 测试代码
-    visualizer = CanalVisualizer()
+    # 测试代码（不依赖外部分析器）- 设置窗口尺寸为1680x1200
+    visualizer = CanalVisualizer(width=1680, height=1200)
     
-    # 模拟一些声音事件
-    from canal_analyzer import SoundEvent, SoundType, AudioFeatures
+    try:
+        # 如果可用则使用真实的类型
+        from canal_analyzer import AudioFeatures as _AF
+        AF = _AF
+    except Exception:
+        # 使用本地的最小特征
+        AF = DummyFeatures
     
-    test_features = AudioFeatures(
+    test_features = AF(
         low_energy_ratio=0.5, mid_energy_ratio=0.3, high_energy_ratio=0.2,
         spectral_centroid=800, spectral_flatness=0.3, zero_crossing_rate=0.1,
         peak_frequency=440, peak_prominence=0.7, harmonic_score=0.4,
         transient_energy=0.2, rms_energy=0.3, timestamp=time.time()
     )
     
-    test_event = SoundEvent(
-        sound_type=SoundType.BOAT,
-        intensity=0.7,
-        confidence=0.8,
-        features=test_features,
-        timestamp=time.time()
-    )
+    # 在左右声道各添加几种事件以查看同心圆布局
+    demo_events = [
+        SoundEvent(SoundType.WATER, 0.6, 0.9, test_features, time.time()),
+        SoundEvent(SoundType.BOAT, 0.7, 0.8, test_features, time.time()),
+        SoundEvent(SoundType.WHISTLE, 0.8, 0.9, test_features, time.time()),
+        SoundEvent(SoundType.BIRD, 0.5, 0.7, test_features, time.time()),
+        SoundEvent(SoundType.WIND, 0.4, 0.6, test_features, time.time()),
+        SoundEvent(SoundType.DROP, 0.6, 0.9, test_features, time.time()),
+    ]
     
-    visualizer.add_sound_event(test_event)
+    for i, ev in enumerate(demo_events):
+        ch = 'left' if i % 2 == 0 else 'right'
+        visualizer.add_sound_event(ev, ch)
+    
     visualizer.run()

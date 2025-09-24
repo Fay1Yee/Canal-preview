@@ -49,33 +49,19 @@ class MicSource(AudioSource):
         if status:
             print(f"Audio callback status: {status}")
         
-        # Convert mono input to simulated stereo
-        mono_chunk = indata.flatten()
-        
-        # Create simulated stereo effect by adding slight variations
-        # Left channel: original signal
-        left_channel = mono_chunk.copy()
-        
-        # Right channel: slightly delayed and filtered version
-        # Add a small delay (simulate spatial separation)
-        delay_samples = int(self.sample_rate * 0.001)  # 1ms delay
-        if len(mono_chunk) > delay_samples:
-            right_channel = np.concatenate([
-                np.zeros(delay_samples),
-                mono_chunk[:-delay_samples] * 0.8  # Slightly quieter
-            ])
+        # Convert to mono and add to queue
+        if indata.ndim > 1:
+            audio_chunk = np.mean(indata, axis=1)
         else:
-            right_channel = mono_chunk * 0.8
-        
-        audio_chunk = (left_channel, right_channel)
+            audio_chunk = indata.flatten()
             
         try:
-            self.audio_queue.put_nowait(audio_chunk)
+            self.audio_queue.put_nowait(audio_chunk.copy())
         except queue.Full:
             # Drop oldest chunk if queue is full
             try:
                 self.audio_queue.get_nowait()
-                self.audio_queue.put_nowait(audio_chunk)
+                self.audio_queue.put_nowait(audio_chunk.copy())
             except queue.Empty:
                 pass
     
@@ -84,7 +70,7 @@ class MicSource(AudioSource):
         try:
             self.stream = sd.InputStream(
                 device=self.device,
-                channels=1,  # Mono input (most microphones are mono)
+                channels=1,
                 samplerate=self.sample_rate,
                 blocksize=self.chunk_size,
                 callback=self._audio_callback,
